@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from '../ui/Modal.jsx';
 import Button from '../ui/Button.jsx';
+
+const FACING = {
+  FRONT: 'user',
+  BACK: 'environment',
+};
 
 function stopStream(stream) {
   stream?.getTracks?.().forEach((track) => track.stop());
@@ -12,27 +17,42 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
   const fileInputRef = useRef(null);
   const streamRef = useRef(null);
 
+  const [facingMode, setFacingMode] = useState(FACING.FRONT);
   const [cameraError, setCameraError] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [file, setFile] = useState(null);
   const [starting, setStarting] = useState(false);
 
-  const resetCapture = () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl('');
+  const resetCapture = useCallback(() => {
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
     setFile(null);
-  };
+  }, []);
 
-  const startCamera = async () => {
+  const startCamera = useCallback(async (facing = FACING.FRONT) => {
     setCameraError('');
     setStarting(true);
     stopStream(streamRef.current);
     streamRef.current = null;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+
+    const tryOpen = async (mode) =>
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: mode } },
         audio: false,
       });
+
+    try {
+      let stream;
+      try {
+        stream = await tryOpen(facing);
+      } catch (firstErr) {
+        const fallback = facing === FACING.FRONT ? FACING.BACK : FACING.FRONT;
+        stream = await tryOpen(fallback);
+        setFacingMode(fallback);
+      }
+
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -47,7 +67,7 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
     } finally {
       setStarting(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -55,15 +75,23 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
       streamRef.current = null;
       resetCapture();
       setCameraError('');
+      setFacingMode(FACING.FRONT);
       return undefined;
     }
-    startCamera();
+
+    setFacingMode(FACING.FRONT);
+    startCamera(FACING.FRONT);
     return () => {
       stopStream(streamRef.current);
       streamRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only when the dialog opens
-  }, [open]);
+  }, [open, resetCapture, startCamera]);
+
+  const switchCamera = () => {
+    const next = facingMode === FACING.FRONT ? FACING.BACK : FACING.FRONT;
+    setFacingMode(next);
+    startCamera(next);
+  };
 
   const handleSnap = () => {
     const video = videoRef.current;
@@ -112,8 +140,10 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
 
   const handleRetake = () => {
     resetCapture();
-    startCamera();
+    startCamera(facingMode);
   };
+
+  const usingFrontCamera = facingMode === FACING.FRONT;
 
   return (
     <Modal
@@ -125,8 +155,8 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
     >
       <div className="space-y-stellar-4">
         <p className="text-sm text-stellar-text-muted">
-          Capture a photo that clearly shows the shop in the background. This is stored with your
-          attendance record.
+          Take a selfie with the shop visible behind you. Switch to the back camera if you need a
+          wider shop view.
         </p>
 
         {previewUrl ? (
@@ -136,14 +166,24 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
             className="max-h-72 w-full rounded-stellar-lg object-cover"
           />
         ) : (
-          <div className="overflow-hidden rounded-stellar-lg bg-black">
+          <div className="relative overflow-hidden rounded-stellar-lg bg-black">
             <video
               ref={videoRef}
               className="max-h-72 w-full object-cover"
+              style={usingFrontCamera ? { transform: 'scaleX(-1)' } : undefined}
               playsInline
               muted
               autoPlay
             />
+            {!starting && !cameraError && (
+              <button
+                type="button"
+                onClick={switchCamera}
+                className="absolute bottom-2 right-2 rounded-full bg-black/60 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm"
+              >
+                {usingFrontCamera ? 'Use back camera' : 'Use front camera'}
+              </button>
+            )}
           </div>
         )}
 
@@ -155,7 +195,7 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          capture="environment"
+          capture={usingFrontCamera ? 'user' : 'environment'}
           className="hidden"
           onChange={handleFile}
         />
@@ -173,6 +213,11 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
               <Button onClick={handleSnap} disabled={starting || Boolean(cameraError)}>
                 {starting ? 'Starting camera…' : 'Capture'}
               </Button>
+              {!starting && !cameraError && (
+                <Button variant="secondary" onClick={switchCamera}>
+                  {usingFrontCamera ? 'Back camera' : 'Front camera'}
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
                 Take photo
               </Button>
