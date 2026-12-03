@@ -26,10 +26,15 @@ export default defineConfig(({ mode }) => {
 
   if (apiUrl) {
     try {
-      const apiOrigin = new URL(apiUrl).origin;
-      const escaped = apiOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const parsedApi = new URL(apiUrl);
+      const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = escapeRe(parsedApi.origin);
+      const apiPath = escapeRe(parsedApi.pathname.replace(/^\/+|\/+$/g, ''));
+      const apiPrefix = apiPath ? `${apiPath}/` : '';
       runtimeCaching.push({
-        urlPattern: new RegExp(`^${escaped}/`, 'i'),
+        // Cache API GETs for offline use, but never session/auth or staff account
+        // endpoints (tokens, profile, password view).
+        urlPattern: new RegExp(`^${escaped}/(?!${apiPrefix}(?:auth|users)(?:[/?]|$))`, 'i'),
         handler: 'NetworkFirst',
         options: {
           cacheName: 'stellar-remote-api-cache',

@@ -58,8 +58,6 @@ export const getDashboardKpiLink = (role, kpiId) => {
       deposits: `${base}/invoices`,
       customers: `${base}/customers`,
       products: `${base}/products`,
-      branches: `${base}/branches`,
-      users: `${base}/users`,
     },
     [ROLES.BRANCH_ADMIN]: {
       activeRentals: `${base}/rentals/active`,

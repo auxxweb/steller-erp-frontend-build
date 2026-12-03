@@ -5,7 +5,10 @@ export function computeDurationDays(startAt, endAt) {
   const start = new Date(startAt);
   const end = new Date(endAt);
   const ms = end.getTime() - start.getTime();
-  const days = Math.ceil(ms / (1000 * 60 * 60 * 24));
+  // Small tolerance so seconds/minutes of clock drift past a day boundary
+  // (e.g. browser vs server time) do not bill a whole extra day.
+  const toleranceMs = 15 * 60 * 1000;
+  const days = Math.ceil((ms - toleranceMs) / (1000 * 60 * 60 * 24));
   return Math.max(1, days);
 }
 

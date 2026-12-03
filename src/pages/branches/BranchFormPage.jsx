@@ -25,8 +25,17 @@ function branchToForm(branch) {
     address: { ...EMPTY_ADDRESS, ...branch.address },
     manager: branch.manager?.id || branch.manager || '',
     status: branch.status,
+    attendanceLocation: {
+      latitude: branch.attendanceLocation?.latitude ?? '',
+      longitude: branch.attendanceLocation?.longitude ?? '',
+      radiusMeters: branch.attendanceLocation?.radiusMeters ?? '',
+      locationLabel: branch.attendanceLocation?.locationLabel || '',
+    },
   };
 }
+
+const optionalNumber = (value) =>
+  value === '' || value === null || value === undefined ? null : Number(value);
 
 function formToPayload(values) {
   return {
@@ -37,6 +46,12 @@ function formToPayload(values) {
     address: values.address,
     status: values.status,
     manager: values.manager || null,
+    attendanceLocation: {
+      latitude: optionalNumber(values.attendanceLocation?.latitude),
+      longitude: optionalNumber(values.attendanceLocation?.longitude),
+      radiusMeters: optionalNumber(values.attendanceLocation?.radiusMeters),
+      locationLabel: values.attendanceLocation?.locationLabel?.trim() || '',
+    },
   };
 }
 

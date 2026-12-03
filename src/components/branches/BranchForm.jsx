@@ -38,6 +38,12 @@ function BranchForm({
       address: { ...values.address, [field]: value },
     });
 
+  const setAttendanceLocation = (field, value) =>
+    onChange({
+      ...values,
+      attendanceLocation: { ...(values.attendanceLocation || {}), [field]: value },
+    });
+
   return (
     <form onSubmit={onSubmit} className="space-y-stellar-6" noValidate>
       <Card>
@@ -164,6 +170,53 @@ function BranchForm({
             name="address.country"
             value={values.address?.country || 'India'}
             onChange={(e) => setAddress('country', e.target.value)}
+          />
+        </Card.Content>
+      </Card>
+
+      <Card>
+        <Card.Header>
+          <Card.Title>Attendance punch location</Card.Title>
+          <Card.Description>
+            Optional. When geo-fencing is on in organisation settings, staff of this branch punch
+            in against this location. Leave blank to use the organisation location.
+          </Card.Description>
+        </Card.Header>
+        <Card.Content className="grid gap-stellar-4 sm:grid-cols-2">
+          <Input
+            label="Latitude"
+            name="attendanceLocation.latitude"
+            type="number"
+            step="any"
+            value={values.attendanceLocation?.latitude ?? ''}
+            onChange={(e) => setAttendanceLocation('latitude', e.target.value)}
+            error={errors['attendanceLocation.latitude']}
+          />
+          <Input
+            label="Longitude"
+            name="attendanceLocation.longitude"
+            type="number"
+            step="any"
+            value={values.attendanceLocation?.longitude ?? ''}
+            onChange={(e) => setAttendanceLocation('longitude', e.target.value)}
+            error={errors['attendanceLocation.longitude']}
+          />
+          <Input
+            label="Allowed radius (metres)"
+            name="attendanceLocation.radiusMeters"
+            type="number"
+            min="10"
+            max="50000"
+            value={values.attendanceLocation?.radiusMeters ?? ''}
+            onChange={(e) => setAttendanceLocation('radiusMeters', e.target.value)}
+            error={errors['attendanceLocation.radiusMeters']}
+            hint="Blank = organisation radius"
+          />
+          <Input
+            label="Location label"
+            name="attendanceLocation.locationLabel"
+            value={values.attendanceLocation?.locationLabel || ''}
+            onChange={(e) => setAttendanceLocation('locationLabel', e.target.value)}
           />
         </Card.Content>
       </Card>

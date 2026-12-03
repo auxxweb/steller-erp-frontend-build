@@ -39,6 +39,19 @@ export const dispatchAuthLogout = (reason = 'session_expired') => {
   );
 };
 
+/**
+ * Error with the server message, keeping the axios response attached so screens can read
+ * `err.response.status` / `err.response.data.errors` (field-level validation messages).
+ */
+const toApiError = (message, sourceError) => {
+  const err = new Error(message);
+  err.response = sourceError?.response;
+  err.status = sourceError?.response?.status;
+  err.code = sourceError?.code;
+  err.config = sourceError?.config;
+  return err;
+};
+
 let interceptorsRegistered = false;
 
 /**
@@ -102,7 +115,7 @@ export const setupApiInterceptors = () => {
           useAuthStore.getState().clearSession();
           dispatchAuthLogout('no_refresh_token');
           if (originalRequest?._loaderTracked) decrementLoader();
-          return Promise.reject(new Error(message));
+          return Promise.reject(toApiError(message, error));
         }
 
         if (isRefreshing) {
@@ -150,7 +163,7 @@ export const setupApiInterceptors = () => {
         decrementLoader();
       }
 
-      return Promise.reject(new Error(message));
+      return Promise.reject(toApiError(message, error));
     },
   );
 };

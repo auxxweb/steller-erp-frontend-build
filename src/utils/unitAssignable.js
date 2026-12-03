@@ -17,6 +17,9 @@ export function isUnitAssignable(unit, { allowReserved = false } = {}) {
 
 export function unitUnavailableReason(unit) {
   if (!unit) return 'Unit not found';
+  if (unit.heldByPrebook) {
+    return 'All units of this product are held by pre-bookings for these dates';
+  }
   if (unit.assignable === false) {
     return 'This serial is already rented or prebooked for the selected dates';
   }

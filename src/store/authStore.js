@@ -11,6 +11,37 @@ import {
 
 export const AUTH_SESSION_KEY = 'stellar-auth';
 
+/** Latest tokens as written by any tab (zustand persist writes synchronously). */
+const readPersistedAuth = () => {
+  try {
+    const raw = window.localStorage.getItem(AUTH_SESSION_KEY);
+    return raw ? JSON.parse(raw)?.state || null : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Service-worker caches holding API responses (see pwa.manifest.js / vite.config.js). */
+const API_CACHE_NAMES = ['stellar-api-cache', 'stellar-remote-api-cache'];
+
+/** Drop cached API data so a shared device never shows the previous user's data. */
+export const clearCachedApiData = async () => {
+  try {
+    if (typeof caches === 'undefined') return;
+    await Promise.all(API_CACHE_NAMES.map((name) => caches.delete(name)));
+  } catch {
+    // Cache Storage unavailable (private mode / unsupported) — nothing to clear.
+  }
+};
+
+/** Only one tab refreshes at a time, so tabs never race with the same refresh token. */
+const withCrossTabRefreshLock = (fn) => {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request('stellar-auth-refresh', fn);
+  }
+  return fn();
+};
+
 const useAuthStore = create(
   persist(
     (set, get) => ({
@@ -26,6 +57,7 @@ const useAuthStore = create(
       setSessionExpired: (expired) => set({ sessionExpired: expired }),
 
       clearSession: () => {
+        clearCachedApiData();
         set({
           user: null,
           accessToken: null,
@@ -50,6 +82,7 @@ const useAuthStore = create(
         set({ isLoading: true, sessionExpired: false });
         try {
           const data = await loginRequest(credentials);
+          await clearCachedApiData();
           set({
             user: data.user,
             accessToken: data.accessToken,
@@ -77,6 +110,7 @@ const useAuthStore = create(
         } catch {
           // Clear local session even if API fails
         } finally {
+          await clearCachedApiData();
           set({
             user: null,
             accessToken: null,
@@ -87,24 +121,58 @@ const useAuthStore = create(
         }
       },
 
-      refreshSession: async () => {
-        const { refreshToken } = get();
+      refreshSession: async () =>
+        withCrossTabRefreshLock(async () => {
+          const current = get();
+          const persisted = readPersistedAuth();
 
-        if (!refreshToken) {
-          throw new Error('No refresh token available');
-        }
+          // Another tab already rotated the tokens while we waited — reuse them instead
+          // of sending our now-stale refresh token (which the server would reject).
+          if (
+            persisted?.refreshToken &&
+            persisted.accessToken &&
+            persisted.refreshToken !== current.refreshToken
+          ) {
+            set({
+              accessToken: persisted.accessToken,
+              refreshToken: persisted.refreshToken,
+              user: persisted.user ?? current.user,
+              sessionExpired: false,
+            });
+            return persisted.accessToken;
+          }
 
-        const data = await refreshTokensRequest(refreshToken);
+          const refreshToken = persisted?.refreshToken || current.refreshToken;
+          if (!refreshToken) {
+            throw new Error('No refresh token available');
+          }
 
-        set({
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken,
-          user: data.user,
-          sessionExpired: false,
-        });
+          let data;
+          try {
+            data = await refreshTokensRequest(refreshToken);
+          } catch (error) {
+            const latest = readPersistedAuth();
+            if (latest?.accessToken && latest.refreshToken && latest.refreshToken !== refreshToken) {
+              set({
+                accessToken: latest.accessToken,
+                refreshToken: latest.refreshToken,
+                user: latest.user ?? current.user,
+                sessionExpired: false,
+              });
+              return latest.accessToken;
+            }
+            throw error;
+          }
 
-        return data.accessToken;
-      },
+          set({
+            accessToken: data.accessToken,
+            refreshToken: data.refreshToken,
+            user: data.user,
+            sessionExpired: false,
+          });
+
+          return data.accessToken;
+        }),
 
       forgotPassword: async (email) => {
         set({ isLoading: true });
@@ -179,5 +247,31 @@ const useAuthStore = create(
     },
   ),
 );
+
+// Keep every open tab on the same session: token rotation, login and logout in one
+// tab are mirrored in the others instead of leaving them with stale tokens.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== AUTH_SESSION_KEY) return;
+    let next;
+    try {
+      next = event.newValue ? JSON.parse(event.newValue)?.state || null : null;
+    } catch {
+      return;
+    }
+    const current = useAuthStore.getState();
+    if (
+      next?.accessToken === current.accessToken &&
+      next?.refreshToken === current.refreshToken
+    ) {
+      return;
+    }
+    useAuthStore.setState({
+      accessToken: next?.accessToken ?? null,
+      refreshToken: next?.refreshToken ?? null,
+      user: next?.user ?? null,
+    });
+  });
+}
 
 export default useAuthStore;

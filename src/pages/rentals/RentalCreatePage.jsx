@@ -10,6 +10,8 @@ import ComboUnitPicker from '../../components/rentals/ComboUnitPicker.jsx';
 import ComboBookingEditor from '../../components/rentals/ComboBookingEditor.jsx';
 import RentalProductPicker from '../../components/rentals/RentalProductPicker.jsx';
 import AvailabilityBars from '../../components/rentals/AvailabilityBars.jsx';
+import PrebookHoldsModal from '../../components/rentals/PrebookHoldsModal.jsx';
+import { extractPrebookHolds } from '../../utils/prebookHolds.js';
 import useRentalBasePath, { useCanWriteRentals } from '../../hooks/useRentalBasePath.js';
 import useAuth from '../../hooks/useAuth.js';
 import { ROLES } from '../../utils/constants.js';
@@ -88,6 +90,17 @@ function RentalCreatePage() {
   const [comboUnitSlots, setComboUnitSlots] = useState([]);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  /** Pre-bookings blocking this booking (shown in a popup with cancel buttons). */
+  const [prebookHolds, setPrebookHolds] = useState([]);
+  const [holdsOpen, setHoldsOpen] = useState(false);
+
+  const showPrebookHolds = (source) => {
+    const holds = extractPrebookHolds(source);
+    if (!holds.length) return false;
+    setPrebookHolds(holds);
+    setHoldsOpen(true);
+    return true;
+  };
 
   useEffect(() => {
     if (!canWrite) navigate(basePath, { replace: true });
@@ -397,6 +410,7 @@ function RentalCreatePage() {
       if (!data.data?.available) {
         const firstError = data.data?.products?.find((p) => !p.isAvailable && p.error)?.error;
         if (firstError) toast.error(firstError);
+        showPrebookHolds(data.data);
       }
 
       if (bookingMode === 'combo' && comboId) {
@@ -474,6 +488,7 @@ function RentalCreatePage() {
       });
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to create booking'));
+      showPrebookHolds(err);
     } finally {
       setSubmitting(false);
     }
@@ -865,6 +880,19 @@ function RentalCreatePage() {
           </Button>
         </div>
       </form>
+
+      <PrebookHoldsModal
+        open={holdsOpen}
+        holds={prebookHolds}
+        onClose={() => setHoldsOpen(false)}
+        onReleased={async () => {
+          // Re-check: if stock is still short the popup reopens with the remaining holds.
+          setHoldsOpen(false);
+          setAvailability(null);
+          toast.info('Hold released — re-checking availability');
+          await handleCheckAvailability();
+        }}
+      />
     </div>
   );
 }

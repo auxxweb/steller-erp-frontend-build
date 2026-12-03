@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import QrScanModal from '../qr/QrScanModal.jsx';
 import RentalUnitSelector from './RentalUnitSelector.jsx';
+import PrebookHoldsModal from './PrebookHoldsModal.jsx';
+import { extractPrebookHolds } from '../../utils/prebookHolds.js';
 import { fetchAllProductUnits } from '../../services/productService.js';
 import { verifyQr } from '../../services/qrService.js';
 import { buildComboUnitSlots } from '../../utils/comboUnitHelpers.js';
@@ -21,6 +23,9 @@ function ComboUnitPicker({
   const [unitsByProduct, setUnitsByProduct] = useState({});
   const [scanOpen, setScanOpen] = useState(false);
   const [scanTargetKey, setScanTargetKey] = useState(null);
+  /** { holds, retry } — popup listing pre-bookings that hold the needed stock */
+  const [holdsPrompt, setHoldsPrompt] = useState(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   const defaultSlots = useMemo(() => buildComboUnitSlots(comboItems), [comboItems]);
   const activeSlots = slots?.length ? slots : defaultSlots;
@@ -54,7 +59,7 @@ function ComboUnitPicker({
     return () => {
       cancelled = true;
     };
-  }, [isPrebook, productIdsKey]);
+  }, [isPrebook, productIdsKey, reloadToken]);
 
   const updateSlot = useCallback(
     (slotKey, productUnit) => {
@@ -75,8 +80,9 @@ function ComboUnitPicker({
 
   const scanTarget = activeSlots.find((s) => s.slotKey === scanTargetKey) || null;
 
-  const handleScan = async (value) => {
-    const target = scanTarget;
+  const handleScan = (value) => handleScanForTarget(scanTarget, value);
+
+  const handleScanForTarget = async (target, value) => {
     if (!target) {
       toast.error('Select a product slot first');
       return;
@@ -91,6 +97,19 @@ function ComboUnitPicker({
       const unitProductId = unit.product?.id || unit.product;
       if (unitProductId?.toString() !== target.product.toString()) {
         toast.error('This QR does not match this product');
+        return;
+      }
+      if (unit.assignable === false && unit.prebookHolds?.length) {
+        toast.error(unitUnavailableReason(unit));
+        setScanOpen(false);
+        setScanTargetKey(null);
+        setHoldsPrompt({
+          holds: extractPrebookHolds(unit),
+          retry: async () => {
+            setReloadToken((t) => t + 1);
+            await handleScanForTarget(target, value);
+          },
+        });
         return;
       }
       if (!isUnitAssignable(unit, { allowReserved: true })) {
@@ -167,6 +186,24 @@ function ComboUnitPicker({
                 ) : null}
               </div>
 
+              {units.some((u) => u.prebookHolds?.length) && (
+                <p className="mb-stellar-2 text-xs text-amber-700 dark:text-amber-300">
+                  Some serials are held by pre-bookings for these dates.{' '}
+                  <button
+                    type="button"
+                    className="font-medium underline"
+                    onClick={() =>
+                      setHoldsPrompt({
+                        holds: extractPrebookHolds(units),
+                        retry: () => setReloadToken((t) => t + 1),
+                      })
+                    }
+                  >
+                    View &amp; release holds
+                  </button>
+                </p>
+              )}
+
               <RentalUnitSelector
                 units={units}
                 selectedId={slot.productUnit || ''}
@@ -181,6 +218,17 @@ function ComboUnitPicker({
           );
         })}
       </ul>
+
+      <PrebookHoldsModal
+        open={Boolean(holdsPrompt)}
+        holds={holdsPrompt?.holds || []}
+        onClose={() => setHoldsPrompt(null)}
+        onReleased={async () => {
+          const retry = holdsPrompt?.retry;
+          setHoldsPrompt(null);
+          await retry?.();
+        }}
+      />
 
       {scanOpen && (
         <QrScanModal

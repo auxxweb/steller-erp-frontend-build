@@ -21,7 +21,7 @@ function RentalUnitSelector({
   const options = withEmptyOption(
     toSelectOptions(units, {
       getLabel: (u) =>
-        `${formatUnitSerialLabel(u)} — ${UNIT_STATUS_LABELS[u.status] || u.status}`,
+        `${formatUnitSerialLabel(u)} — ${u.heldByPrebook ? 'Held by pre-booking' : UNIT_STATUS_LABELS[u.status] || u.status}`,
       getKeywords: unitSerialKeywords,
     }).map((opt) => {
       const unit = units.find((u) => String(u.id) === opt.value);

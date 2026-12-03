@@ -123,7 +123,10 @@ function ProductFormPage() {
           setImageAssets((data.data.product.images || []).map((url) => ({ url })));
         }
       } catch (err) {
-        if (!cancelled) setApiError(err.response?.data?.message || 'Product not found');
+        if (!cancelled) {
+          toast.error(getApiErrorMessage(err, 'Product not found'));
+          navigate(basePath, { replace: true });
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -131,7 +134,7 @@ function ProductFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, isEdit]);
+  }, [id, isEdit, basePath, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

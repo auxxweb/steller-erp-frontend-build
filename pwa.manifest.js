@@ -102,7 +102,11 @@ export function createPwaWorkbox(base = '/') {
         },
       },
       {
-        urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/api'),
+        // Never cache session/auth or staff account endpoints (e.g. password view).
+        urlPattern: ({ url, sameOrigin }) =>
+          sameOrigin &&
+          url.pathname.includes('/api') &&
+          !/\/api\/v1\/(?:auth|users)(?:\/|$)/.test(url.pathname),
         handler: 'NetworkFirst',
         options: {
           cacheName: 'stellar-api-cache',

@@ -3,6 +3,8 @@ import Button from '../ui/Button.jsx';
 import NumberInput from '../ui/NumberInput.jsx';
 import SearchableSelect from '../ui/SearchableSelect.jsx';
 import QrScanModal from '../qr/QrScanModal.jsx';
+import PrebookHoldsModal from './PrebookHoldsModal.jsx';
+import { extractPrebookHolds } from '../../utils/prebookHolds.js';
 import { fetchProduct, fetchAllProductUnits } from '../../services/productService.js';
 import { verifyQr } from '../../services/qrService.js';
 import { toast } from '../../lib/toastStore.js';
@@ -79,6 +81,8 @@ function RentalProductPicker({
   const [unitsByProduct, setUnitsByProduct] = useState({});
   const [loadingProducts, setLoadingProducts] = useState(() => new Set());
   const [quickScanLineIndex, setQuickScanLineIndex] = useState(null);
+  /** { holds, retry } — popup listing pre-bookings that hold the needed stock */
+  const [holdsPrompt, setHoldsPrompt] = useState(null);
 
   const loadUnits = async (productId, { force = false } = {}) => {
     const key = String(productId || '');
@@ -235,6 +239,17 @@ function RentalProductPicker({
         return;
       }
 
+      if (unit.assignable === false && unit.prebookHolds?.length) {
+        toast.error(unitUnavailableReason(unit));
+        setQuickScanLineIndex(null);
+        setHoldsPrompt({
+          holds: extractPrebookHolds(unit),
+          // Once released, scan result is applied without scanning again.
+          retry: () => handleQuickScanForLine(index, value),
+        });
+        return;
+      }
+
       const productId = String(unit.product?.id || unit.product || '');
       if (!productId) {
         toast.error('Scanned unit is not linked to a product.');
@@ -291,6 +306,18 @@ function RentalProductPicker({
         hint="Point the camera at a unit QR code. This line will be filled automatically."
         onClose={() => setQuickScanLineIndex(null)}
         onScan={(value) => handleQuickScanForLine(quickScanLineIndex, value)}
+      />
+
+      <PrebookHoldsModal
+        open={Boolean(holdsPrompt)}
+        holds={holdsPrompt?.holds || []}
+        onClose={() => setHoldsPrompt(null)}
+        onReleased={async () => {
+          // Re-run the scan / reload serials: if still blocked the popup reopens with what's left.
+          const retry = holdsPrompt?.retry;
+          setHoldsPrompt(null);
+          await retry?.();
+        }}
       />
 
       {lines.map((line, index) => {
@@ -401,7 +428,7 @@ function RentalProductPicker({
                     options={withEmptyOption(
                       units.map((u) => ({
                         value: u.id,
-                        label: `${formatUnitSerialLabel(u)}${crossBranch && u.branch ? ` @ ${formatBranchDisplay(u.branch)}` : ''} — ${UNIT_STATUS_LABELS[u.status] || u.status}`,
+                        label: `${formatUnitSerialLabel(u)}${crossBranch && u.branch ? ` @ ${formatBranchDisplay(u.branch)}` : ''} — ${u.heldByPrebook ? 'Held by pre-booking' : UNIT_STATUS_LABELS[u.status] || u.status}`,
                         keywords: unitSerialKeywords(u),
                         disabled: !isUnitAssignable(u),
                       })),
@@ -409,6 +436,23 @@ function RentalProductPicker({
                     )}
                     required
                   />
+                  {line.product && !isLoadingUnits && units.some((u) => u.prebookHolds?.length) && (
+                    <p className="mt-stellar-1 text-xs text-amber-700 dark:text-amber-300">
+                      Some serials are held by pre-bookings for these dates.{' '}
+                      <button
+                        type="button"
+                        className="font-medium underline"
+                        onClick={() =>
+                          setHoldsPrompt({
+                            holds: extractPrebookHolds(units),
+                            retry: () => loadUnits(productKey, { force: true }),
+                          })
+                        }
+                      >
+                        View &amp; release holds
+                      </button>
+                    </p>
+                  )}
                   {line.product && isLoadingUnits && (
                     <p className="mt-stellar-1 text-xs text-stellar-text-muted">Loading serials…</p>
                   )}
