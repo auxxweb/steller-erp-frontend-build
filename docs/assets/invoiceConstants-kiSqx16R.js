@@ -1,0 +1,1 @@
+var e={draft:`Draft`,issued:`Issued`,partially_paid:`Partially paid`,paid:`Paid`,overdue:`Overdue`,void:`Void`,cancelled:`Cancelled`},t={CASH:`cash`,ONLINE:`online`,SPLIT:`split`},n={cash:`Cash`,online:`Online`,split:`Cash + Online`},r=Object.values(t).map(e=>({value:e,label:n[e]}));export{e as i,r as n,t as r,n as t};
