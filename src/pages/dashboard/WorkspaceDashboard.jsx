@@ -119,6 +119,11 @@ function WorkspaceDashboard({ title }) {
           dateTo={dateTo}
           onDateFromChange={setDateFrom}
           onDateToChange={setDateTo}
+          hint={
+            role === ROLES.EMPLOYEE
+              ? "Jobs, bills and pickups/returns follow this range. “Out on rent now” is always live."
+              : undefined
+          }
         />
       )}
 

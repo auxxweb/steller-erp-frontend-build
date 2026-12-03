@@ -1,4 +1,5 @@
 import { BRANCH_STATUS } from './branchConstants.js';
+import { validatePunchLocation } from './currentPosition.js';
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
@@ -31,6 +32,11 @@ export const validateBranchForm = (values, { isEdit = false } = {}) => {
   if (values.status && !Object.values(BRANCH_STATUS).includes(values.status)) {
     errors.status = 'Invalid status';
   }
+
+  const geoErrors = validatePunchLocation(values.attendanceLocation || {});
+  Object.entries(geoErrors).forEach(([field, message]) => {
+    errors[`attendanceLocation.${field}`] = message;
+  });
 
   if (!isEdit && !values.name?.trim() && !values.code?.trim()) {
     return errors;

@@ -1,9 +1,18 @@
 import { useChartColors } from './chartColors.js';
 
-function SimpleBarChart({ data = [], valueLabel = 'Count', formatValue, inline = false }) {
+function SimpleBarChart({
+  data = [],
+  valueLabel = 'Count',
+  formatValue,
+  inline = false,
+  showValues = true,
+}) {
   const { series: colors, bar, barMuted } = useChartColors();
   const max = Math.max(...data.map((d) => d.value), 1);
   const fmt = formatValue || ((v) => String(v));
+  // Long series (e.g. 31 days): label every nth bar so the axis stays readable.
+  const labelEvery = Math.max(1, Math.ceil(data.length / 12));
+  const valuesVisible = showValues && data.length <= 16;
 
   if (!data.length) {
     return <p className="py-stellar-6 text-center text-xs text-stellar-text-muted">No data for this period</p>;
@@ -18,7 +27,7 @@ function SimpleBarChart({ data = [], valueLabel = 'Count', formatValue, inline =
           return (
             <div key={d.date || d.label} className="flex flex-1 flex-col items-center gap-1">
               <span className="text-[10px] font-medium tabular-nums text-stellar-text-muted">
-                {d.value > 0 ? fmt(d.value) : ''}
+                {valuesVisible && d.value > 0 ? fmt(d.value) : ''}
               </span>
               <div
                 className="w-full rounded-t-stellar-sm shadow-sm transition-all duration-200"
@@ -35,9 +44,14 @@ function SimpleBarChart({ data = [], valueLabel = 'Count', formatValue, inline =
         })}
       </div>
       <div className="flex gap-1 sm:gap-2">
-        {data.map((d) => (
-          <p key={d.date || d.label} className="flex-1 truncate text-center text-[10px] text-stellar-text-subtle">
-            {d.label}
+        {data.map((d, i) => (
+          <p
+            key={d.date || d.label}
+            className={`flex-1 text-center text-[10px] text-stellar-text-subtle ${
+              labelEvery > 1 ? 'overflow-visible whitespace-nowrap' : 'truncate'
+            }`}
+          >
+            {i % labelEvery === 0 ? d.label : ''}
           </p>
         ))}
       </div>

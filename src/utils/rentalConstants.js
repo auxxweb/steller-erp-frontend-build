@@ -187,9 +187,18 @@ export const fromDatetimeLocalValue = (value) => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
+/** Default pickup / return time of day for new bookings: 8:00 PM. */
+export const DEFAULT_BOOKING_HOUR = 20;
+
+/**
+ * Next 8:00 PM pickup (today, or tomorrow if 8 PM has passed) and return
+ * 8:00 PM the following day.
+ */
 export const defaultBookingWindow = () => {
-  const start = new Date();
-  start.setHours(10, 0, 0, 0);
+  const now = new Date();
+  const start = new Date(now);
+  start.setHours(DEFAULT_BOOKING_HOUR, 0, 0, 0);
+  if (start <= now) start.setDate(start.getDate() + 1);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   return {

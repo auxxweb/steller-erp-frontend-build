@@ -68,3 +68,12 @@ export function assertProductionEnv() {
   if (!import.meta.env.PROD) return;
   resolveApiBaseUrl();
 }
+
+/**
+ * Public base URL of this app (origin + router basename, no trailing slash) —
+ * used to build customer-facing links such as shared invoices.
+ */
+export function getAppBaseUrl() {
+  if (typeof window === 'undefined') return '';
+  return `${window.location.origin}${getRouterBasename() || ''}`;
+}

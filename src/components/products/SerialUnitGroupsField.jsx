@@ -1,7 +1,132 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Card from '../ui/Card.jsx';
 import Button from '../ui/Button.jsx';
 import Input from '../ui/Input.jsx';
+import PunchCameraModal, { CAMERA_FACING } from '../attendance/PunchCameraModal.jsx';
+import { ACCEPT_IMAGES } from '../../utils/uploadConstants.js';
+import { validateFiles, imageMaxBytes } from '../../utils/uploadHelpers.js';
+import { toast } from '../../lib/toastStore.js';
+
+const MAX_UNIT_IMAGES = 2;
+const NO_FILES = [];
+
+/** Upload-from-device or live camera, up to 2 images per serial unit (uploaded on save). */
+function UnitImagePicker({ files = NO_FILES, onChange, disabled, error }) {
+  const inputRef = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [previews, setPreviews] = useState([]);
+
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(f));
+    setPreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
+
+  const remaining = MAX_UNIT_IMAGES - files.length;
+
+  const addFiles = (incoming) => {
+    const list = Array.from(incoming || []);
+    if (!list.length) return;
+    if (list.length > remaining) {
+      toast.error(
+        remaining <= 0
+          ? `Each unit can have up to ${MAX_UNIT_IMAGES} images. Remove one first.`
+          : `You can add ${remaining} more image(s) to this unit.`,
+      );
+      return;
+    }
+    const problems = validateFiles(list, {
+      accept: ACCEPT_IMAGES,
+      maxBytes: imageMaxBytes,
+      label: 'image',
+    });
+    if (problems.length) {
+      toast.error(problems.join('. '));
+      return;
+    }
+    onChange([...files, ...list]);
+  };
+
+  return (
+    <div className="form-group min-w-0">
+      <label className="form-label">Images (max {MAX_UNIT_IMAGES})</label>
+      <input
+        ref={inputRef}
+        type="file"
+        className="hidden"
+        accept={ACCEPT_IMAGES}
+        multiple
+        disabled={disabled}
+        onChange={(e) => {
+          addFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
+      <div className="flex flex-wrap gap-stellar-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={disabled || remaining <= 0}
+          onClick={() => inputRef.current?.click()}
+        >
+          Choose images
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={disabled || remaining <= 0}
+          onClick={() => setCameraOpen(true)}
+        >
+          Open camera
+        </Button>
+      </div>
+      {files.length > 0 && (
+        <div className="mt-stellar-3 flex flex-wrap gap-stellar-2">
+          {files.map((file, i) => (
+            <div key={`${file.name}-${file.lastModified}-${i}`} className="relative">
+              <img
+                src={previews[i]}
+                alt={`Unit image ${i + 1}`}
+                className="h-16 w-16 rounded-stellar-lg border border-stellar-border object-cover"
+              />
+              {!disabled && (
+                <button
+                  type="button"
+                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-xs text-white"
+                  aria-label={`Remove image ${i + 1}`}
+                  onClick={() => onChange(files.filter((_, idx) => idx !== i))}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {error && <p className="form-error">{error}</p>}
+      <p className="mt-stellar-2 text-xs text-stellar-text-muted">
+        {files.length
+          ? `${files.length}/${MAX_UNIT_IMAGES} selected — uploaded when you save the product.`
+          : 'Optional. Upload or take photos now, or add them later from the Units page.'}
+      </p>
+      <PunchCameraModal
+        open={cameraOpen}
+        title="Take unit photo"
+        description="Point the camera at the unit (serial label visible if possible), then capture."
+        initialFacing={CAMERA_FACING.BACK}
+        fileNamePrefix="unit"
+        confirmLabel="Add this photo"
+        onClose={() => setCameraOpen(false)}
+        onCapture={(file) => {
+          setCameraOpen(false);
+          addFiles([file]);
+        }}
+      />
+    </div>
+  );
+}
 
 const makeKey = () => `u_${Date.now()}_${Math.random().toString(16).slice(2)}`;
 const emptyUnit = () => ({ _key: makeKey(), serialNumber: '', imageFiles: [] });
@@ -74,30 +199,12 @@ function SerialUnitGroupsField({ value = [], onChange, disabled = false, errors 
                         disabled={disabled}
                         required
                       />
-                      <div className="form-group min-w-0">
-                        <label className="form-label">Images (max 2)</label>
-                        <input
-                          type="file"
-                          className="input w-full min-w-0 max-w-full text-sm file:mr-stellar-3 file:rounded-md file:border-0 file:bg-stellar-surface-muted file:px-stellar-3 file:py-stellar-2 file:text-sm"
-                          accept="image/*"
-                          multiple
-                          disabled={disabled}
-                          onChange={(e) => {
-                            const files = Array.from(e.target.files || []).slice(0, 2);
-                            setUnit(idx, { imageFiles: files });
-                          }}
-                        />
-                        {fileError && <p className="form-error">{fileError}</p>}
-                        {u.imageFiles?.length ? (
-                          <p className="mt-stellar-2 text-xs text-stellar-text-muted">
-                            {u.imageFiles.length}/2 selected
-                          </p>
-                        ) : (
-                          <p className="mt-stellar-2 text-xs text-stellar-text-muted">
-                            Optional. You can also upload later from the Units page.
-                          </p>
-                        )}
-                      </div>
+                      <UnitImagePicker
+                        files={u.imageFiles || NO_FILES}
+                        onChange={(files) => setUnit(idx, { imageFiles: files })}
+                        disabled={disabled}
+                        error={fileError}
+                      />
                     </div>
                   </div>
 

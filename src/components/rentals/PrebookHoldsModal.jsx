@@ -8,11 +8,11 @@ import useRentalBasePath from '../../hooks/useRentalBasePath.js';
 import { cancelRental } from '../../services/rentalService.js';
 import { toast } from '../../lib/toastStore.js';
 import { getApiErrorMessage } from '../../utils/userValidation.js';
-import { formatDate } from '../../utils/format.js';
+import { formatDateTime } from '../../utils/format.js';
 import { canCancelPrebookHold } from '../../utils/prebookHolds.js';
 
 const formatWhen = (value) =>
-  formatDate(value, { hour: '2-digit', minute: '2-digit' });
+  formatDateTime(value);
 
 const DEFAULT_NO_SHOW_REASON = 'Customer did not pick up — hold released for another booking';
 

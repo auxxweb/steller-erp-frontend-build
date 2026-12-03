@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatTime as formatClockTime } from '../../utils/format.js';
 import Card from '../ui/Card.jsx';
 import Button from '../ui/Button.jsx';
 import { fetchTodayPunchStatus, punchAttendance } from '../../services/attendanceService.js';
@@ -18,11 +19,7 @@ import useGeolocation from '../../hooks/useGeolocation.js';
 import PunchCameraModal from './PunchCameraModal.jsx';
 
 function formatTime(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatClockTime(iso);
 }
 
 function formatDuration(minutes) {
@@ -50,7 +47,7 @@ function mergeStatus(payload, geoFence) {
 async function loadGeoFence() {
   const [todayRes, settingsRes] = await Promise.allSettled([
     fetchTodayPunchStatus({ skipGlobalLoader: true }),
-    fetchWorkspaceSettings(),
+    fetchWorkspaceSettings({ skipGlobalLoader: true }),
   ]);
   const today = todayRes.status === 'fulfilled' ? todayRes.value.data?.data : null;
   const settings = settingsRes.status === 'fulfilled' ? settingsRes.value.data?.data : null;

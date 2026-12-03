@@ -149,6 +149,7 @@ function UnitFormModal({ open, unit, productId, onSubmit, onClose, loading }) {
                 value={imageAssets}
                 onChange={setImageAssets}
                 label="Upload unit images"
+                allowCamera
               />
             </div>
           )}

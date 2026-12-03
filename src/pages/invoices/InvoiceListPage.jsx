@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Card from '../../components/ui/Card.jsx';
 import PaginationBar from '../../components/ui/PaginationBar.jsx';
 import useInvoiceBasePath from '../../hooks/useInvoiceBasePath.js';
@@ -40,10 +40,15 @@ function InvoiceListPage() {
     setDateTo,
     dateParams,
   } = useListFilters();
+  const location = useLocation();
   const [statusFilter, setStatusFilter] = useState('');
+  // Dashboard "Credit amount" card links here with ?credit=outstanding.
+  const [creditFilter, setCreditFilter] = useState(
+    () => (new URLSearchParams(location.search).get('credit') === 'outstanding' ? 'outstanding' : ''),
+  );
   const filterKey = useMemo(
-    () => JSON.stringify({ dateParams, statusFilter, branchFilter }),
-    [dateParams, statusFilter, branchFilter],
+    () => JSON.stringify({ dateParams, statusFilter, branchFilter, creditFilter }),
+    [dateParams, statusFilter, branchFilter, creditFilter],
   );
 
   useEffect(() => {
@@ -61,6 +66,7 @@ function InvoiceListPage() {
         limit: 15,
         status: statusFilter || undefined,
         branch: branchFilter || undefined,
+        credit: creditFilter || undefined,
         ...dateParams,
       };
       const { data } = await fetchInvoices(params);
@@ -72,7 +78,7 @@ function InvoiceListPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, dateParams, statusFilter, branchFilter]);
+  }, [page, dateParams, statusFilter, branchFilter, creditFilter]);
 
   useFilterPageEffect({ filterKey, page, setPage, load });
 
@@ -121,6 +127,21 @@ function InvoiceListPage() {
                   {label}
                 </option>
               ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label htmlFor="inv-credit" className="form-label">
+              Credit
+            </label>
+            <select
+              id="inv-credit"
+              className="input w-full"
+              value={creditFilter}
+              onChange={(e) => setCreditFilter(e.target.value)}
+            >
+              <option value="">All bills</option>
+              <option value="outstanding">Credit — balance due</option>
+              <option value="true">All credit bills</option>
             </select>
           </div>
           {isSuperAdmin && (

@@ -17,6 +17,7 @@ import {
 } from '../../services/productService.js';
 import { uploadProductUnitImages } from '../../services/uploadService.js';
 import { toast } from '../../lib/toastStore.js';
+import { holdGlobalLoader } from '../../lib/loadingStore.js';
 import { getApiErrorMessage } from '../../utils/userValidation.js';
 import { fetchWorkspaceSettings } from '../../services/settingsService.js';
 
@@ -143,10 +144,14 @@ function ProductFormPage() {
     if (hasValidationErrors(validationErrors)) return;
 
     setSubmitting(true);
+    // One continuous preloader for the whole save (product + units + images).
+    const releaseLoader = holdGlobalLoader();
+    let navigated = false;
     try {
       const payload = formToPayload(values);
       if (isEdit) {
         await updateProduct(id, payload);
+        navigated = true;
         navigate(`${basePath}/${id}`, { state: { message: 'Product updated' } });
       } else {
         const { data } = await createProduct(payload);
@@ -164,13 +169,14 @@ function ProductFormPage() {
           const bulk = await createProductUnitsBulk(product.id, cleanUnits);
           const createdUnits = bulk.data.data.created || [];
 
-          // Upload + attach images per unit (best-effort; does not block product creation)
-          for (const created of createdUnits) {
+          // Upload + attach images per unit in parallel (best-effort; never blocks creation)
+          let imageFailures = 0;
+          await Promise.all(createdUnits.map(async (created) => {
             const match = unitInputs.find(
               (u) => u.serialNumber?.trim() === created.serialNumber,
             );
             const files = (match?.imageFiles || []).slice(0, 2);
-            if (!files.length) continue;
+            if (!files.length) return;
             try {
               const up = await uploadProductUnitImages(files, {
                 productId: product.id,
@@ -184,13 +190,21 @@ function ProductFormPage() {
                 mimeType: img.mimeType,
                 uploadedAt: img.createdAt,
               }));
-              await updateUnit(created.id, { images });
+              if (images.length) await updateUnit(created.id, { images });
+              if (images.length < files.length) imageFailures += files.length - images.length;
             } catch {
-              // Ignore unit image upload failures; units still exist and can be edited later
+              // Units still exist; images can be added later from the Units page.
+              imageFailures += files.length;
             }
+          }));
+          if (imageFailures) {
+            toast.error(
+              `${imageFailures} unit image(s) could not be uploaded. Add them from the Units page.`,
+            );
           }
         }
 
+        navigated = true;
         navigate(`${basePath}/${data.data.product.id}`, {
           state: { message: 'Product created' },
         });
@@ -202,6 +216,8 @@ function ProductFormPage() {
         Array.isArray(apiErrors) && apiErrors.length ? apiErrors.join('. ') : null;
       toast.error(details || apiMsg || getApiErrorMessage(err, 'Save failed'));
     } finally {
+      // After navigating, keep the loader briefly so the next page's load overlaps it.
+      releaseLoader(navigated ? 400 : 0);
       setSubmitting(false);
     }
   };

@@ -72,3 +72,20 @@ export function shouldTrackLoader(config = {}) {
   if (config._retry) return false;
   return true;
 }
+
+/**
+ * Keep the global loader up across a multi-request operation, so it shows as
+ * one continuous preloader instead of flashing per request. Returns an
+ * idempotent release function; `delayMs` lets the next page's requests start
+ * before the hold drops (avoids a flicker between pages).
+ */
+export function holdGlobalLoader() {
+  let released = false;
+  incrementLoader();
+  return (delayMs = 0) => {
+    if (released) return;
+    released = true;
+    if (delayMs > 0) setTimeout(decrementLoader, delayMs);
+    else decrementLoader();
+  };
+}

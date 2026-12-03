@@ -193,6 +193,7 @@ function ComboDetailPage() {
                 <label className="form-label">From</label>
                 <input
                   type="datetime-local"
+                  step="60"
                   className="input"
                   value={previewStartAt}
                   onChange={(e) => setPreviewStartAt(e.target.value)}
@@ -202,6 +203,7 @@ function ComboDetailPage() {
                 <label className="form-label">Until</label>
                 <input
                   type="datetime-local"
+                  step="60"
                   className="input"
                   value={previewEndAt}
                   onChange={(e) => setPreviewEndAt(e.target.value)}

@@ -1,4 +1,5 @@
 import Card from '../ui/Card.jsx';
+import { formatDateTime } from '../../utils/format.js';
 import Button from '../ui/Button.jsx';
 import RiskBadge from './RiskBadge.jsx';
 import { RISK_LEVEL_META } from '../../utils/customerConstants.js';
@@ -71,7 +72,7 @@ function RiskScorePanel({
             </p>
             {riskCalculatedAt && (
               <p className="mt-stellar-1 text-xs text-stellar-text-subtle">
-                Last calculated: {new Date(riskCalculatedAt).toLocaleString('en-IN')}
+                Last calculated: {formatDateTime(riskCalculatedAt)}
               </p>
             )}
           </div>

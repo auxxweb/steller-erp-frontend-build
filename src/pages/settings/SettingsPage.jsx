@@ -4,6 +4,9 @@ import Card from '../../components/ui/Card.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Input from '../../components/ui/Input.jsx';
 import ChangePasswordForm from '../../components/settings/ChangePasswordForm.jsx';
+import BranchPunchLocations from '../../components/settings/BranchPunchLocations.jsx';
+import InvoiceShareSettingsForm from '../../components/settings/InvoiceShareSettingsForm.jsx';
+import { getCurrentCoordinates, validatePunchLocation } from '../../utils/currentPosition.js';
 import useAuth from '../../hooks/useAuth.js';
 import useSettingsBasePath from '../../hooks/useSettingsBasePath.js';
 import { ROLE_BASE_PATHS, ROLE_NAV_ITEMS } from '../../routes/config/routeConfig.js';
@@ -345,29 +348,17 @@ function OrganizationAttendanceGeoForm({ organization, onSaved }) {
     });
   }, [organization]);
 
-  const useCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error('Location is not supported in this browser');
-      return;
-    }
+  const useCurrentLocation = async () => {
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setForm((f) => ({
-          ...f,
-          geoFenceEnabled: true,
-          latitude: Number(position.coords.latitude.toFixed(6)),
-          longitude: Number(position.coords.longitude.toFixed(6)),
-        }));
-        setLocating(false);
-        toast.success('Location captured and photo punch turned on');
-      },
-      (err) => {
-        setLocating(false);
-        toast.error(err.message || 'Could not read current location');
-      },
-      { enableHighAccuracy: true, timeout: 20000 },
-    );
+    try {
+      const { latitude, longitude } = await getCurrentCoordinates();
+      setForm((f) => ({ ...f, geoFenceEnabled: true, latitude, longitude }));
+      toast.success('Location captured and photo punch turned on. Save to apply.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLocating(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -375,6 +366,13 @@ function OrganizationAttendanceGeoForm({ organization, onSaved }) {
     const latitude = form.latitude === '' ? null : Number(form.latitude);
     const longitude = form.longitude === '' ? null : Number(form.longitude);
     const radiusMeters = Number(form.radiusMeters);
+
+    const geoErrors = validatePunchLocation(form, { radiusRequired: true });
+    const firstGeoError = Object.values(geoErrors)[0];
+    if (firstGeoError) {
+      toast.error(firstGeoError);
+      return;
+    }
 
     if (form.geoFenceEnabled) {
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
@@ -413,8 +411,8 @@ function OrganizationAttendanceGeoForm({ organization, onSaved }) {
 
   return (
     <SettingsSection
-      title="Photo & location punch"
-      description="When this is on, employees and branch admins can punch in or out only inside the perimeter, after taking a shop-background photo. When it is off, the existing punch buttons work as before."
+      title="Photo & location punch — main location"
+      description="When this is on, employees and branch admins can punch in or out only inside the perimeter, after taking a shop-background photo. This is the main (default) location; any branch without its own location below uses it. When it is off, the existing punch buttons work as before."
     >
       <form onSubmit={handleSubmit} className="max-w-xl space-y-stellar-4">
         <label className="flex items-start gap-stellar-3 rounded-stellar-lg border border-stellar-border bg-stellar-surface-muted/40 p-stellar-4 text-sm">
@@ -454,7 +452,7 @@ function OrganizationAttendanceGeoForm({ organization, onSaved }) {
           />
         </div>
         <Button type="button" variant="secondary" onClick={useCurrentLocation} disabled={locating}>
-          {locating ? 'Reading location…' : 'Use my current location'}
+          {locating ? 'Reading location…' : 'Pick current location'}
         </Button>
         <div>
           <p className="form-label">Perimeter radius</p>
@@ -663,10 +661,21 @@ function SettingsPage() {
       )}
 
       {role === ROLES.SUPER_ADMIN && (
+        <InvoiceShareSettingsForm
+          organization={data?.organization}
+          onSaved={(organization) => setData((p) => ({ ...p, organization }))}
+        />
+      )}
+
+      {role === ROLES.SUPER_ADMIN && (
         <OrganizationAttendanceGeoForm
           organization={data?.organization}
           onSaved={(organization) => setData((p) => ({ ...p, organization }))}
         />
+      )}
+
+      {role === ROLES.SUPER_ADMIN && (
+        <BranchPunchLocations mainLocation={data?.organization?.attendance} />
       )}
 
       {role === ROLES.SUPER_ADMIN && (

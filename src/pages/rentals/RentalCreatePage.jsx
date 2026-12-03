@@ -43,7 +43,7 @@ import {
 } from '../../utils/comboUnitHelpers.js';
 import { computeAdvanceRequirement } from '../../utils/advancePayment.js';
 import { computeDurationDays, resolveUnitRate } from '../../utils/rentalPricing.js';
-import { formatCurrency } from '../../utils/format.js';
+import { formatCurrency, formatDateTime } from '../../utils/format.js';
 
 function preserveComboSlots(composition, prevSlots = []) {
   const next = buildComboUnitSlots(composition);
@@ -299,7 +299,8 @@ function RentalCreatePage() {
         : fromDatetimeLocalValue(scheduledStartAt),
       scheduledEndAt: fromDatetimeLocalValue(scheduledEndAt),
       notes: notes.trim() || undefined,
-      reserve,
+      // Direct rentals always lock + activate inventory; only prebooks offer the choice.
+      reserve: isDirect ? true : reserve,
       ...(skipAdvancePayment ? { skipAdvancePayment: true } : {}),
       ...(advanceAmount > 0 ? { deposit: advanceAmount, advancePaid: advanceAmount } : {}),
     };
@@ -531,6 +532,11 @@ function RentalCreatePage() {
                       setComboPricing(null);
                       if (opt.value === RENTAL_TYPE.DIRECT) {
                         setScheduledStartAt(directRentalPickupNow());
+                      } else if (opt.value !== rentalType) {
+                        // Prebook: default pickup 8:00 PM, return 8:00 PM next day.
+                        const window = defaultBookingWindow();
+                        setScheduledStartAt(window.scheduledStartAt);
+                        setScheduledEndAt(window.scheduledEndAt);
                       }
                     }}
                   >
@@ -584,13 +590,14 @@ function RentalCreatePage() {
                   id="start-at"
                   type="text"
                   className="input bg-stellar-surface-muted"
-                  value={scheduledStartAt ? new Date(scheduledStartAt).toLocaleString() : 'Now'}
+                  value={scheduledStartAt ? formatDateTime(scheduledStartAt) : 'Now'}
                   readOnly
                 />
               ) : (
                 <input
                   id="start-at"
                   type="datetime-local"
+                  step="60"
                   className="input"
                   value={scheduledStartAt}
                   onChange={(e) => setScheduledStartAt(e.target.value)}
@@ -605,21 +612,24 @@ function RentalCreatePage() {
               <input
                 id="end-at"
                 type="datetime-local"
+                step="60"
                 className="input"
                 value={scheduledEndAt}
                 onChange={(e) => setScheduledEndAt(e.target.value)}
                 required
               />
             </div>
-            <label className="flex items-center gap-stellar-2 sm:col-span-2 text-sm">
-              <input
-                type="checkbox"
-                checked={reserve}
-                onChange={(e) => setReserve(e.target.checked)}
-                className="h-4 w-4 accent-stellar-accent"
-              />
-              Reserve inventory immediately (locks units)
-            </label>
+            {!isDirect && (
+              <label className="flex items-center gap-stellar-2 sm:col-span-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={reserve}
+                  onChange={(e) => setReserve(e.target.checked)}
+                  className="h-4 w-4 accent-stellar-accent"
+                />
+                Reserve inventory immediately (locks units)
+              </label>
+            )}
             <div className="form-group sm:col-span-2">
               <label htmlFor="advance-amount" className="form-label">
                 Advance amount (₹)

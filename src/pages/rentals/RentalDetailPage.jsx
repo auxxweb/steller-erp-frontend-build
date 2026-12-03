@@ -409,6 +409,7 @@ function RentalDetailPage() {
         <input
           id="extend-end"
           type="datetime-local"
+          step="60"
           className="input w-full"
           value={extendEndAt}
           onChange={(e) => setExtendEndAt(e.target.value)}

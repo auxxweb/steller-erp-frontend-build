@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { formatTime as formatClockTime, formatDayWithWeekday } from '../../utils/format.js';
 import { cn } from '../../utils/cn.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -27,11 +28,7 @@ function dateKey(d) {
 }
 
 function formatTime(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatClockTime(iso);
 }
 
 function formatDuration(minutes) {
@@ -201,12 +198,7 @@ function UserAttendanceCalendar({ month, records = [], onMonthChange, loading })
       {selectedRecord && (
         <div className="rounded-stellar-lg border border-stellar-border bg-stellar-surface-muted/40 p-stellar-4">
           <h4 className="text-sm font-semibold text-stellar-text">
-            {new Date(selectedRecord.date).toLocaleDateString('en-IN', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
+            {formatDayWithWeekday(selectedRecord.date)}
           </h4>
           <dl className="mt-stellar-3 grid gap-stellar-3 text-sm sm:grid-cols-3">
             <div>

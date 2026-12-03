@@ -5,28 +5,15 @@ import Input from '../../components/ui/Input.jsx';
 import SearchableSelect from '../../components/ui/SearchableSelect.jsx';
 import UserAttendanceCalendar from '../../components/admin/UserAttendanceCalendar.jsx';
 import { fetchMyAttendance } from '../../services/attendanceService.js';
-import { applyLeave, fetchMyLeaves } from '../../services/leaveService.js';
-import { formatDate } from '../../utils/format.js';
+import { applyLeave } from '../../services/leaveService.js';
+import MyLeaveRequests, {
+  LEAVE_TYPES,
+  validateLeaveForm,
+} from '../../components/attendance/MyLeaveRequests.jsx';
 import { toast } from '../../lib/toastStore.js';
 import { getApiErrorMessage } from '../../utils/userValidation.js';
-import { cn } from '../../utils/cn.js';
 import useAuth from '../../hooks/useAuth.js';
 import { ROLE_LABELS, ROLES } from '../../utils/constants.js';
-
-const LEAVE_TYPES = [
-  { value: 'casual', label: 'Casual' },
-  { value: 'sick', label: 'Sick' },
-  { value: 'earned', label: 'Earned' },
-  { value: 'unpaid', label: 'Unpaid' },
-  { value: 'other', label: 'Other' },
-];
-
-const STATUS_TONE = {
-  pending: 'bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  approved: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
-  rejected: 'bg-red-500/15 text-red-800 dark:text-red-200',
-  cancelled: 'bg-stellar-surface-muted text-stellar-text-muted',
-};
 
 function EmployeeAttendancePage() {
   const { user } = useAuth();
@@ -34,8 +21,7 @@ function EmployeeAttendancePage() {
   const [month, setMonth] = useState(() => new Date());
   const [records, setRecords] = useState([]);
   const [loadingAttendance, setLoadingAttendance] = useState(true);
-  const [leaves, setLeaves] = useState([]);
-  const [loadingLeaves, setLoadingLeaves] = useState(true);
+  const [leaveReloadKey, setLeaveReloadKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     type: 'casual',
@@ -60,35 +46,23 @@ function EmployeeAttendancePage() {
     }
   }, [month]);
 
-  const loadLeaves = useCallback(async () => {
-    setLoadingLeaves(true);
-    try {
-      const { data } = await fetchMyLeaves();
-      setLeaves(data.data.leaves || []);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load leave requests'));
-      setLeaves([]);
-    } finally {
-      setLoadingLeaves(false);
-    }
-  }, []);
-
   useEffect(() => {
     loadAttendance();
   }, [loadAttendance]);
 
-  useEffect(() => {
-    loadLeaves();
-  }, [loadLeaves]);
-
   const handleApply = async (e) => {
     e.preventDefault();
+    const problem = validateLeaveForm(form);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     setSubmitting(true);
     try {
       await applyLeave(form);
       toast.success('Leave request sent for approval');
       setForm({ type: 'casual', startDate: '', endDate: '', reason: '' });
-      loadLeaves();
+      setLeaveReloadKey((k) => k + 1);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not submit leave request'));
     } finally {
@@ -134,7 +108,7 @@ function EmployeeAttendancePage() {
                 label="Type"
                 value={form.type}
                 onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
-                options={LEAVE_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+                options={LEAVE_TYPES}
               />
               <Input
                 label="From"
@@ -169,46 +143,7 @@ function EmployeeAttendancePage() {
           </Card.Content>
         </Card>
 
-        <Card>
-          <Card.Header>
-            <Card.Title>My leave requests</Card.Title>
-          </Card.Header>
-          <Card.Content>
-            {loadingLeaves && <p className="text-sm text-stellar-text-muted">Loading…</p>}
-            {!loadingLeaves && leaves.length === 0 && (
-              <p className="text-sm text-stellar-text-muted">No leave requests yet.</p>
-            )}
-            <ul className="divide-y divide-stellar-border">
-              {leaves.map((leave) => (
-                <li key={leave.id} className="py-stellar-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-start justify-between gap-stellar-2">
-                    <div>
-                      <p className="font-medium capitalize text-stellar-text">{leave.type} leave</p>
-                      <p className="text-xs text-stellar-text-muted">
-                        {formatDate(leave.startDate)} – {formatDate(leave.endDate)} · {leave.totalDays}{' '}
-                        day(s)
-                      </p>
-                      <p className="mt-stellar-1 text-sm text-stellar-text-muted">{leave.reason}</p>
-                      {leave.rejectionReason && leave.status === 'rejected' && (
-                        <p className="mt-stellar-1 text-xs text-red-600 dark:text-red-400">
-                          {leave.rejectionReason}
-                        </p>
-                      )}
-                    </div>
-                    <span
-                      className={cn(
-                        'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase',
-                        STATUS_TONE[leave.status] || STATUS_TONE.pending,
-                      )}
-                    >
-                      {leave.status}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card.Content>
-        </Card>
+        <MyLeaveRequests reloadKey={leaveReloadKey} />
       </div>
     </div>
   );

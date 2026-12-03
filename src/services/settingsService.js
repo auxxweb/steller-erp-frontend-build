@@ -1,6 +1,6 @@
 import api from './api.js';
 
-export const fetchWorkspaceSettings = () => api.get('/settings');
+export const fetchWorkspaceSettings = (config) => api.get('/settings', config);
 
 export const updateBranchSettings = (payload) => api.patch('/settings/branch', payload);
 

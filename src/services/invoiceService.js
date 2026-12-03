@@ -1,4 +1,5 @@
 import api from './api.js';
+import { getAppBaseUrl } from '../config/env.js';
 
 export const fetchInvoices = (params) => api.get('/invoices', { params });
 
@@ -16,7 +17,12 @@ export const generateInvoiceFromRental = (rentalId) =>
 
 export const voidInvoice = (id, reason) => api.post(`/invoices/${id}/void`, { reason });
 
-export const fetchWhatsAppUrl = (id) => api.get(`/invoices/${id}/whatsapp`);
+/** WhatsApp share link — the invoice link inside uses this app's base URL. */
+export const fetchWhatsAppUrl = (id) =>
+  api.get(`/invoices/${id}/whatsapp`, { params: { baseUrl: getAppBaseUrl() } });
+
+/** Customer-facing invoice by share token (no login). */
+export const fetchPublicInvoice = (token) => api.get(`/public/invoices/${token}`);
 
 /** Fetch the printable invoice HTML as a string. */
 export const fetchInvoiceHtml = async (id) => {

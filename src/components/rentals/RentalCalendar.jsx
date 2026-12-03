@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Modal from '../ui/Modal.jsx';
 import RentalStatusBadge from './RentalStatusBadge.jsx';
 import { cn } from '../../utils/cn.js';
-import { formatDate } from '../../utils/format.js';
+import { formatDate, formatDayWithWeekday } from '../../utils/format.js';
 import { RENTAL_TYPE } from '../../utils/rentalConstants.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -33,12 +33,7 @@ function rentalSpansDay(rental, day) {
 }
 
 function formatDayLabel(date) {
-  return date.toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  return formatDayWithWeekday(date);
 }
 
 function rentalTypeLabel(rentalType) {

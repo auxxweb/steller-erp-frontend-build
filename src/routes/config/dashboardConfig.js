@@ -56,6 +56,8 @@ export const getDashboardKpiLink = (role, kpiId) => {
       collected: `${base}/invoices`,
       outstanding: `${base}/invoices`,
       deposits: `${base}/invoices`,
+      creditOutstanding: `${base}/invoices?credit=outstanding`,
+      blacklistedCustomers: `${base}/customers?status=blocked`,
       customers: `${base}/customers`,
       products: `${base}/products`,
     },

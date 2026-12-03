@@ -226,6 +226,7 @@ function ComboForm({
               <label className="form-label">Preview from</label>
               <input
                 type="datetime-local"
+                step="60"
                 className="input"
                 value={values.previewStartAt || ''}
                 onChange={(e) => setField('previewStartAt', e.target.value)}
@@ -235,6 +236,7 @@ function ComboForm({
               <label className="form-label">Preview until</label>
               <input
                 type="datetime-local"
+                step="60"
                 className="input"
                 value={values.previewEndAt || ''}
                 onChange={(e) => setField('previewEndAt', e.target.value)}

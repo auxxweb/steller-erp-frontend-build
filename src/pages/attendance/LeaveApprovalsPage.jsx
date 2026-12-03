@@ -10,6 +10,7 @@ import { toast } from '../../lib/toastStore.js';
 import { getApiErrorMessage } from '../../utils/userValidation.js';
 import { cn } from '../../utils/cn.js';
 import useAuth from '../../hooks/useAuth.js';
+import MyLeaveRequests from '../../components/attendance/MyLeaveRequests.jsx';
 import { ROLE_LABELS, ROLES } from '../../utils/constants.js';
 
 function LeaveApprovalsPage({ title = 'Leave requests' }) {
@@ -196,6 +197,13 @@ function LeaveApprovalsPage({ title = 'Leave requests' }) {
           </ul>
         </Card.Content>
       </Card>
+
+      {user?.role === ROLES.BRANCH_ADMIN && (
+        <MyLeaveRequests
+          title="My own leave requests"
+          description="Your requests go to the super admin. You can edit a request until it is approved or rejected. Apply for new leave from Attendance & leave."
+        />
+      )}
 
       <Modal
         open={Boolean(rejectTarget)}

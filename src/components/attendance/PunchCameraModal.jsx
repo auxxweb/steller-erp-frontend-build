@@ -11,13 +11,26 @@ function stopStream(stream) {
   stream?.getTracks?.().forEach((track) => track.stop());
 }
 
-function PunchCameraModal({ open, title, onClose, onCapture }) {
+/**
+ * Live camera capture with a native "Take photo" fallback.
+ * Used for attendance punch photos (front camera) and product unit photos (back camera).
+ */
+function PunchCameraModal({
+  open,
+  title,
+  onClose,
+  onCapture,
+  description = 'Take a selfie with the shop visible behind you. Switch to the back camera if you need a wider shop view.',
+  initialFacing = FACING.FRONT,
+  fileNamePrefix = 'punch',
+  confirmLabel = 'Use this photo',
+}) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
   const streamRef = useRef(null);
 
-  const [facingMode, setFacingMode] = useState(FACING.FRONT);
+  const [facingMode, setFacingMode] = useState(initialFacing);
   const [cameraError, setCameraError] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [file, setFile] = useState(null);
@@ -33,6 +46,12 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
 
   const startCamera = useCallback(async (facing = FACING.FRONT) => {
     setCameraError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        'Live camera is not available in this browser. Use Take photo to open the phone camera.',
+      );
+      return;
+    }
     setStarting(true);
     stopStream(streamRef.current);
     streamRef.current = null;
@@ -75,17 +94,17 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
       streamRef.current = null;
       resetCapture();
       setCameraError('');
-      setFacingMode(FACING.FRONT);
+      setFacingMode(initialFacing);
       return undefined;
     }
 
-    setFacingMode(FACING.FRONT);
-    startCamera(FACING.FRONT);
+    setFacingMode(initialFacing);
+    startCamera(initialFacing);
     return () => {
       stopStream(streamRef.current);
       streamRef.current = null;
     };
-  }, [open, resetCapture, startCamera]);
+  }, [open, resetCapture, startCamera, initialFacing]);
 
   const switchCamera = () => {
     const next = facingMode === FACING.FRONT ? FACING.BACK : FACING.FRONT;
@@ -110,7 +129,9 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
           setCameraError('Could not capture the photo. Try again.');
           return;
         }
-        const nextFile = new File([blob], `punch-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        const nextFile = new File([blob], `${fileNamePrefix}-${Date.now()}.jpg`, {
+          type: 'image/jpeg',
+        });
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         setFile(nextFile);
         setPreviewUrl(URL.createObjectURL(blob));
@@ -154,10 +175,7 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
       scrollBody
     >
       <div className="space-y-stellar-4">
-        <p className="text-sm text-stellar-text-muted">
-          Take a selfie with the shop visible behind you. Switch to the back camera if you need a
-          wider shop view.
-        </p>
+        {description && <p className="text-sm text-stellar-text-muted">{description}</p>}
 
         {previewUrl ? (
           <img
@@ -206,7 +224,7 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
               <Button variant="secondary" onClick={handleRetake}>
                 Retake
               </Button>
-              <Button onClick={handleUsePhoto}>Use this photo</Button>
+              <Button onClick={handleUsePhoto}>{confirmLabel}</Button>
             </>
           ) : (
             <>
@@ -232,4 +250,5 @@ function PunchCameraModal({ open, title, onClose, onCapture }) {
   );
 }
 
+export { FACING as CAMERA_FACING };
 export default PunchCameraModal;

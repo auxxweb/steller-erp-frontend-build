@@ -9,6 +9,7 @@ function DashboardDateFilter({
   dateTo,
   onDateFromChange,
   onDateToChange,
+  hint = "Money figures and jobs created follow this range. “Out on rent now” is always live.",
 }) {
   return (
     <div className="rounded-stellar-xl border border-stellar-border bg-stellar-surface p-stellar-4">
@@ -60,7 +61,7 @@ function DashboardDateFilter({
         )}
       </div>
       <p className="mt-stellar-2 text-xs text-stellar-text-muted">
-        Money figures and jobs created follow this range. “Out on rent now” is always live.
+        {hint}
       </p>
     </div>
   );

@@ -30,8 +30,12 @@ function CategoryImageUpload({ value, onChange, meta = {}, disabled = false }) {
       return;
     }
 
-    const { uploaded } = await upload(file, meta);
-    onChange?.(uploaded[0]?.url || '');
+    try {
+      const { uploaded } = await upload(file, meta);
+      onChange?.(uploaded[0]?.url || '');
+    } catch {
+      // useCloudinaryUpload already showed the error toast.
+    }
   };
 
   const handleRemove = async () => {

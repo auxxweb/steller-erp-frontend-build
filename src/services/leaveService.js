@@ -15,3 +15,6 @@ export const approveLeave = (leaveId) => api.patch(`/leaves/${leaveId}/approve`)
 
 export const rejectLeave = (leaveId, rejectionReason) =>
   api.patch(`/leaves/${leaveId}/reject`, { rejectionReason });
+
+/** Edit your own leave request while it is still pending. */
+export const updateMyLeave = (leaveId, payload) => api.patch(`/leaves/${leaveId}`, payload);

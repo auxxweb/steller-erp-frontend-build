@@ -42,12 +42,15 @@ function CustomerListPage() {
     setDateTo,
     dateParams,
   } = useListFilters();
-  const [statusFilter, setStatusFilter] = useState('');
+  const location = useLocation();
+  // Dashboard cards link here with ?status=blocked (blacklisted customers).
+  const [statusFilter, setStatusFilter] = useState(
+    () => new URLSearchParams(location.search).get('status') || '',
+  );
   const [typeFilter, setTypeFilter] = useState('');
   const [riskFilter, setRiskFilter] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const location = useLocation();
 
   const loadCustomers = useCallback(async () => {
     setLoading(true);

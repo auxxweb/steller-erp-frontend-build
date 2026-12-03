@@ -12,7 +12,13 @@ function describeArc(cx, cy, r, startAngle, endAngle) {
   return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${large} 0 ${end.x} ${end.y} Z`;
 }
 
-function SimplePieChart({ data = [], size = 160, emptyLabel = 'No data', inline = true }) {
+function SimplePieChart({
+  data = [],
+  size = 160,
+  emptyLabel = 'No data',
+  inline = true,
+  formatValue = (v) => v,
+}) {
   const { series: colors } = useChartColors();
   const total = data.reduce((s, d) => s + d.value, 0);
 
@@ -70,7 +76,7 @@ function SimplePieChart({ data = [], size = 160, emptyLabel = 'No data', inline 
           <li key={s.id || s.label} className="flex items-center gap-stellar-2">
             <span className="h-2.5 w-2.5 shrink-0 rounded-sm shadow-sm" style={{ background: s.color }} />
             <span className="flex-1 capitalize text-stellar-text-muted">{s.label}</span>
-            <span className="font-medium tabular-nums text-stellar-text">{s.value}</span>
+            <span className="font-medium tabular-nums text-stellar-text">{formatValue(s.value)}</span>
           </li>
         ))}
       </ul>

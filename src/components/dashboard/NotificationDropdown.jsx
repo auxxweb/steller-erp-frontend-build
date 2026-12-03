@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatDate } from '../../utils/format.js';
 import { cn } from '../../utils/cn.js';
 import {
   fetchNotifications,
@@ -14,7 +15,7 @@ function formatTime(dateStr) {
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
-  return new Date(dateStr).toLocaleDateString();
+  return formatDate(dateStr);
 }
 
 function NotificationDropdown() {

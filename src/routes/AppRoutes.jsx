@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
@@ -15,9 +16,21 @@ import {
   employeeRoutes,
 } from './roleRouteTrees.jsx';
 
+const PublicInvoicePage = lazy(() => import('../pages/invoices/PublicInvoicePage.jsx'));
+
 function AppRoutes() {
   return (
     <Routes>
+      {/* Customer-facing shared invoice — no login, no app chrome */}
+      <Route
+        path="invoice/view/:token"
+        element={
+          <Suspense fallback={null}>
+            <PublicInvoicePage />
+          </Suspense>
+        }
+      />
+
       {/* Public */}
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />

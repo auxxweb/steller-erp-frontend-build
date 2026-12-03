@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import Input from '../ui/Input.jsx';
 import Button from '../ui/Button.jsx';
 import Card from '../ui/Card.jsx';
 import SearchableSelect from '../ui/SearchableSelect.jsx';
 import { BRANCH_STATUS_OPTIONS } from '../../utils/branchConstants.js';
 import { toSelectOptions, withEmptyOption } from '../../utils/selectOptions.js';
+import { getCurrentCoordinates } from '../../utils/currentPosition.js';
+import { toast } from '../../lib/toastStore.js';
 
 function SelectField({ label, id, error, children, ...props }) {
   return (
@@ -30,6 +33,7 @@ function BranchForm({
   isSubmitting,
   submitLabel = 'Save branch',
 }) {
+  const [locating, setLocating] = useState(false);
   const setField = (field, value) => onChange({ ...values, [field]: value });
 
   const setAddress = (field, value) =>
@@ -43,6 +47,43 @@ function BranchForm({
       ...values,
       attendanceLocation: { ...(values.attendanceLocation || {}), [field]: value },
     });
+
+  const fillCurrentLocation = async () => {
+    setLocating(true);
+    try {
+      const { latitude, longitude, accuracy } = await getCurrentCoordinates();
+      onChange({
+        ...values,
+        attendanceLocation: {
+          ...(values.attendanceLocation || {}),
+          latitude,
+          longitude,
+          radiusMeters:
+            values.attendanceLocation?.radiusMeters === '' ||
+            values.attendanceLocation?.radiusMeters == null
+              ? 100
+              : values.attendanceLocation.radiusMeters,
+        },
+      });
+      toast.success(
+        accuracy ? `Location captured (accurate to about ${accuracy} m)` : 'Location captured',
+      );
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const clearLocation = () =>
+    onChange({
+      ...values,
+      attendanceLocation: { latitude: '', longitude: '', radiusMeters: '', locationLabel: '' },
+    });
+
+  const hasLocation =
+    values.attendanceLocation?.latitude !== '' &&
+    values.attendanceLocation?.latitude != null;
 
   return (
     <form onSubmit={onSubmit} className="space-y-stellar-6" noValidate>
@@ -179,10 +220,28 @@ function BranchForm({
           <Card.Title>Attendance punch location</Card.Title>
           <Card.Description>
             Optional. When geo-fencing is on in organisation settings, staff of this branch punch
-            in against this location. Leave blank to use the organisation location.
+            in against this location. Use your current location (stand inside the branch) or type
+            the coordinates. Leave blank to use the main location from settings.
           </Card.Description>
         </Card.Header>
         <Card.Content className="grid gap-stellar-4 sm:grid-cols-2">
+          <div className="flex flex-wrap gap-stellar-2 sm:col-span-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={fillCurrentLocation}
+              disabled={locating}
+              isLoading={locating}
+            >
+              {locating ? 'Reading location…' : 'Pick current location'}
+            </Button>
+            {hasLocation && (
+              <Button type="button" variant="ghost" size="sm" onClick={clearLocation}>
+                Clear location
+              </Button>
+            )}
+          </div>
           <Input
             label="Latitude"
             name="attendanceLocation.latitude"

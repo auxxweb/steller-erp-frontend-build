@@ -271,10 +271,18 @@ function InvoiceDetailPage() {
   };
 
   const handleWhatsApp = async () => {
+    // Open the tab synchronously (inside the click) so mobile browsers don't block it.
+    const shareWindow = window.open('', '_blank');
     try {
       const { data } = await fetchWhatsAppUrl(id);
-      window.open(data.data.url, '_blank', 'noopener,noreferrer');
+      if (shareWindow) {
+        shareWindow.opener = null;
+        shareWindow.location.href = data.data.url;
+      } else {
+        window.location.href = data.data.url;
+      }
     } catch (err) {
+      shareWindow?.close();
       toast.error(getApiErrorMessage(err, 'WhatsApp share failed'));
     }
   };
@@ -301,6 +309,45 @@ function InvoiceDetailPage() {
       setDownloading(false);
     }
   };
+
+  /**
+   * After a payment clears the full balance, close the job in the same action
+   * ("Record payment & close job"). Partial payments leave the job open.
+   */
+  const closeJobIfSettled = async (inv, policy) => {
+    const settled = mergeInvoiceAmounts(inv) || inv?.amounts || {};
+    const settledDue = settled.balanceDue ?? 0;
+    const settledBill = settled.subtotal ?? 0;
+    if (!inv || inv.isLocked || settledDue > 0 || settledBill <= 0) {
+      toast.success(
+        settledDue > 0
+          ? `Payment recorded — ${formatCurrency(settledDue)} still due, job stays open`
+          : 'Payment recorded',
+      );
+      return inv;
+    }
+    try {
+      const { data } = await finalizeInvoice(id);
+      const nextPolicy = data.data.gstPolicy || policy;
+      setGstPolicy(nextPolicy);
+      const closed = applyGstPolicyToInvoice(data.data.invoice, nextPolicy);
+      setInvoice(closed);
+      toast.success('Payment recorded — job closed');
+      return closed;
+    } catch (err) {
+      toast.error(
+        getApiErrorMessage(err, 'Payment recorded, but the job could not be closed. Use Close job.'),
+      );
+      return inv;
+    }
+  };
+
+  /** Will the amount being entered settle the whole balance (→ also closes the job)? */
+  const paymentEntered = isSplitPayment
+    ? (Number(paymentForm.cashAmount) || 0) + (Number(paymentForm.onlineAmount) || 0)
+    : Number(paymentForm.amount) || 0;
+  const paymentWillClose =
+    Boolean(editable && hasBillAmount) && balanceDue > 0 && paymentEntered >= balanceDue - 0.01;
 
   const handleRecordPayment = async (e) => {
     e?.preventDefault?.();
@@ -357,8 +404,7 @@ function InvoiceDetailPage() {
         setInvoice(inv);
         const nextDue = mergeInvoiceAmounts(inv)?.balanceDue ?? 0;
         resetPaymentForm(nextDue);
-        toast.success('Payment recorded');
-        return inv;
+        return closeJobIfSettled(inv, policy);
       }
 
       const amount = Number(paymentForm.amount);
@@ -382,8 +428,7 @@ function InvoiceDetailPage() {
       setInvoice(inv);
       const nextDue = mergeInvoiceAmounts(inv)?.balanceDue ?? 0;
       resetPaymentForm(nextDue);
-      toast.success('Payment recorded');
-      return inv;
+      return closeJobIfSettled(inv, policy);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not record payment'));
       return null;
@@ -688,6 +733,7 @@ function InvoiceDetailPage() {
                     <label className="form-label">Payment date & time</label>
                     <input
                       type="datetime-local"
+                      step="60"
                       className="input"
                       value={paymentForm.paidAt}
                       onChange={(e) =>
@@ -723,8 +769,19 @@ function InvoiceDetailPage() {
                   </div>
                   <div className="sm:col-span-2">
                     <Button type="submit" size="sm" disabled={recordingPayment || closing}>
-                      {recordingPayment ? 'Recording…' : 'Record payment'}
+                      {recordingPayment
+                        ? paymentWillClose
+                          ? 'Recording & closing…'
+                          : 'Recording…'
+                        : paymentWillClose
+                          ? 'Record payment & close job'
+                          : 'Record payment'}
                     </Button>
+                    <p className="mt-stellar-2 text-xs text-stellar-text-muted">
+                      {paymentWillClose
+                        ? 'Paying the full balance also closes the job and locks the bill.'
+                        : 'A part payment is recorded and the job stays open until the balance is paid.'}
+                    </p>
                   </div>
                 </form>
               ) : (

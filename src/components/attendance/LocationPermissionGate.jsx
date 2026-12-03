@@ -22,7 +22,7 @@ function LocationPermissionGate({ role }) {
     const check = async () => {
       try {
         const [settingsRes, todayRes] = await Promise.allSettled([
-          fetchWorkspaceSettings(),
+          fetchWorkspaceSettings({ skipGlobalLoader: true }),
           fetchTodayPunchStatus({ skipGlobalLoader: true }),
         ]);
         const settings =

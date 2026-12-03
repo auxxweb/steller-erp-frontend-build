@@ -7,6 +7,7 @@ import ListFiltersBar from '../../components/ui/ListFiltersBar.jsx';
 import SearchableSelect from '../../components/ui/SearchableSelect.jsx';
 import ReportsNav from '../../components/reports/ReportsNav.jsx';
 import { SalesSummaryCards } from '../../components/reports/ReportSummaryCards.jsx';
+import { SalesReportCharts } from '../../components/reports/ReportCharts.jsx';
 import useListFilters from '../../hooks/useListFilters.js';
 import useFilterPageEffect from '../../hooks/useFilterPageEffect.js';
 import useReportBasePath from '../../hooks/useReportBasePath.js';
@@ -48,6 +49,7 @@ function SalesReportPage() {
   const [lockedFilter, setLockedFilter] = useState('');
   const [invoices, setInvoices] = useState([]);
   const [summary, setSummary] = useState(null);
+  const [charts, setCharts] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -66,11 +68,13 @@ function SalesReportPage() {
       });
       setInvoices(data.data.invoices || []);
       setSummary(data.data.summary);
+      setCharts(data.data.charts || null);
       setPagination(data.data.pagination);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to load sales report'));
       setInvoices([]);
       setSummary(null);
+      setCharts(null);
     } finally {
       setLoading(false);
     }
@@ -140,6 +144,8 @@ function SalesReportPage() {
       <ReportsNav />
 
       <SalesSummaryCards summary={summary} loading={loading && !summary} />
+
+      <SalesReportCharts charts={charts} loading={loading} />
 
       <Card className="!p-stellar-4 space-y-stellar-4">
         <ListFiltersBar
