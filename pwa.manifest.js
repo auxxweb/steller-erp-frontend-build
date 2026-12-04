@@ -74,7 +74,7 @@ export function createPwaWorkbox(base = '/') {
     navigateFallbackDenylist: [/^\/api\//],
     cleanupOutdatedCaches: true,
     clientsClaim: true,
-    skipWaiting: false,
+    skipWaiting: true,
     offlineGoogleAnalytics: false,
     runtimeCaching: [
       {

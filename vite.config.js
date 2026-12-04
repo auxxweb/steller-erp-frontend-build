@@ -63,7 +63,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         disable: !enablePwa,
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         injectRegister: false,
         includeAssets: [
           'favicon.png',
