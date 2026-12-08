@@ -1,1 +1,0 @@
-import{l as e}from"./vendor-react-DLJ25h0h.js";import{t}from"./constants-QGXnyUqt.js";import{F as n}from"./index-B96R6j9A.js";function r(){let{pathname:t}=e();return t.startsWith(`/employee`)?`/employee/products`:t.startsWith(`/branch`)?`/branch/products`:`/admin/products`}function i(){let{user:e}=n();return[t.SUPER_ADMIN,t.BRANCH_ADMIN].includes(e?.role)}export{r as n,i as t};
